@@ -889,3 +889,137 @@ code {
     transition: none !important;
   }
 }
+
+/* ---------- anti-framing: nothing is shown until main.ts confirms top-level ---------- */
+
+html:not(.cv-ready) .topbar,
+html:not(.cv-ready) main,
+html:not(.cv-ready) .toasts {
+  visibility: hidden;
+}
+
+.framed {
+  margin: 24px;
+}
+
+/* ---------- encryption options ---------- */
+
+.options {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0 14px;
+  margin: 4px 0 16px;
+  background: var(--surface-2);
+}
+
+.options[open] {
+  padding-bottom: 14px;
+}
+
+.options summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 12px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.options summary::-webkit-details-marker {
+  display: none;
+}
+
+.options-title {
+  font-weight: 600;
+}
+
+.options-title::before {
+  content: '▸';
+  display: inline-block;
+  width: 1.1em;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.options[open] .options-title::before {
+  transform: rotate(90deg);
+}
+
+.options-summary {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.options legend {
+  font-weight: 600;
+  font-size: 0.93rem;
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.legend-note,
+.setting-legend {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.setting-legend {
+  margin: 8px 0;
+  padding: 0;
+  color: var(--text);
+  font-weight: 500;
+  font-size: 1rem;
+}
+
+.options .radio-cards {
+  margin-bottom: 14px;
+}
+
+.options .radio-cards label {
+  background: var(--surface);
+  padding: 10px 12px;
+}
+
+.radio-cards.sized label > span:nth-of-type(1) {
+  flex: 1;
+  min-width: 0;
+}
+
+.radio-cards .size {
+  flex: none;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+  padding-top: 2px;
+}
+
+.hint.warn {
+  color: var(--warn);
+}
+
+kbd {
+  font-family: var(--mono);
+  font-size: 0.8em;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+@media (max-width: 720px) {
+  .radio-cards.sized label {
+    flex-wrap: wrap;
+  }
+
+  .radio-cards .size {
+    width: 100%;
+    padding-left: 26px;
+  }
+}
+
+.grid-2 .field-head {
+  min-height: 34px;
+}

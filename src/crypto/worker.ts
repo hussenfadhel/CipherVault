@@ -9,25 +9,29 @@ import type { CryptoRequest, CryptoResponse } from './protocol';
 
 interface WorkerScope {
   onmessage: ((ev: MessageEvent<CryptoRequest>) => void) | null;
-  postMessage(message: unknown): void;
+  postMessage(message: CryptoResponse): void;
 }
 const ctx = self as unknown as WorkerScope;
 
 ctx.onmessage = async (ev: MessageEvent<CryptoRequest>) => {
   const req = ev.data;
-  let res: CryptoResponse;
   try {
-    const result =
-      req.op === 'encrypt'
-        ? await encryptText(req.text, req.passphrase, req.params)
-        : await decryptText(req.message, req.passphrase);
-    res = { ok: true, result };
+    if (req.op === 'encrypt') {
+      ctx.postMessage({ kind: 'encrypted', result: await encryptText(req.text, req.passphrase, req.options) });
+    } else {
+      const result = await decryptText(req.message, req.passphrase, {
+        preferredPreset: req.preferredPreset,
+        onProgress: (step, of) => ctx.postMessage({ kind: 'progress', step, of }),
+      });
+      ctx.postMessage({ kind: 'decrypted', result });
+    }
   } catch (e) {
-    res = isCipherVaultError(e)
-      ? { ok: false, code: e.code, message: e.message }
-      : { ok: false, code: 'INTERNAL', message: 'Unexpected error.' };
+    ctx.postMessage(
+      isCipherVaultError(e)
+        ? { kind: 'error', code: e.code, message: e.message }
+        : { kind: 'error', code: 'INTERNAL', message: 'Unexpected error.' },
+    );
   }
-  ctx.postMessage(res);
 };
 
-ctx.postMessage({ ready: true });
+ctx.postMessage({ kind: 'ready' });

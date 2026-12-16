@@ -1,8 +1,15 @@
+import type { DecryptResult } from './cipher';
 import type { ErrorCode } from './errors';
-import type { KdfParams } from './format';
+import type { PresetId } from './kdf';
+import type { EncryptOptions } from './v2';
 
 export type CryptoRequest =
-  | { op: 'encrypt'; text: string; passphrase: string; params: KdfParams }
-  | { op: 'decrypt'; message: string; passphrase: string };
+  | { op: 'encrypt'; text: string; passphrase: string; options: EncryptOptions }
+  | { op: 'decrypt'; message: string; passphrase: string; preferredPreset: PresetId };
 
-export type CryptoResponse = { ok: true; result: string } | { ok: false; code: ErrorCode; message: string };
+export type CryptoResponse =
+  | { kind: 'ready' }
+  | { kind: 'progress'; step: number; of: number }
+  | { kind: 'encrypted'; result: string }
+  | { kind: 'decrypted'; result: DecryptResult }
+  | { kind: 'error'; code: ErrorCode; message: string };

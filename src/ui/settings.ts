@@ -1,4 +1,4 @@
-import { DEFAULT_PRESET, type PresetId, PRESETS } from '../crypto';
+import { ALGORITHM_IDS, type AlgorithmChoice, DEFAULT_OPTIONS, PADDING_IDS, type PaddingId, type PresetId, PRESETS } from '../crypto';
 
 /**
  * Only non-sensitive preferences are stored (localStorage, this device only).
@@ -7,6 +7,8 @@ import { DEFAULT_PRESET, type PresetId, PRESETS } from '../crypto';
 export interface Settings {
   theme: 'system' | 'light' | 'dark';
   preset: PresetId;
+  algorithm: AlgorithmChoice;
+  padding: PaddingId;
   /** Seconds after copying before CipherVault tries to clear the clipboard. 0 = never. */
   clipboardClearSec: number;
   /** Seconds before decrypted text is hidden automatically. 0 = never. */
@@ -20,7 +22,9 @@ const KEY = 'ciphervault.settings.v1';
 
 export const DEFAULTS: Readonly<Settings> = Object.freeze({
   theme: 'system',
-  preset: DEFAULT_PRESET,
+  preset: DEFAULT_OPTIONS.preset,
+  algorithm: DEFAULT_OPTIONS.algorithm,
+  padding: DEFAULT_OPTIONS.padding,
   clipboardClearSec: 60,
   autoHideSec: 120,
   clearPassphraseAfterUse: true,
@@ -31,6 +35,8 @@ export const DEFAULTS: Readonly<Settings> = Object.freeze({
 const CHOICES = {
   theme: ['system', 'light', 'dark'],
   preset: Object.keys(PRESETS),
+  algorithm: ['random', ...ALGORITHM_IDS],
+  padding: PADDING_IDS,
   clipboardClearSec: [0, 30, 60, 120],
   autoHideSec: [0, 60, 120, 300],
 } as const;

@@ -1,14 +1,10 @@
-import { inspectMessage, isCipherVaultError, isWeakerThan, PRESETS } from '../crypto';
+import { inspectMessage, isCipherVaultError, isWeakerPreset } from '../crypto';
 import { decrypt, errorMessage } from '../crypto/client';
-import { $, confirmAction, copySensitive, maskAllPassphrases, setBusy, setStatus, toast } from './dom';
+import { algorithmName, PRESET_INFO } from './algorithms';
+import { $, confirmAction, copySensitive, maskAllPassphrases, setBusy, setStatus, toast, watchCapsLock } from './dom';
 import { getSettings } from './settings';
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
-
-function describe(memoryKiB: number, iterations: number, parallelism: number): string {
-  const mem = memoryKiB >= 1024 ? `${Math.round(memoryKiB / 1024)} MiB` : `${memoryKiB} KiB`;
-  return `Argon2id ${mem}, ${iterations} pass${iterations === 1 ? '' : 'es'}, ${parallelism} lane${parallelism === 1 ? '' : 's'}`;
-}
 
 export function initDecrypt(): { clear: () => void; hideOutput: () => void } {
   const input = $<HTMLTextAreaElement>('dec-in');
@@ -19,13 +15,14 @@ export function initDecrypt(): { clear: () => void; hideOutput: () => void } {
   const outCard = $('dec-out-card');
   const out = $<HTMLTextAreaElement>('dec-out');
   const timerEl = $('dec-timer');
+  const info = $('dec-info');
   const upgrade = $('dec-upgrade');
   const fileInput = $<HTMLInputElement>('dec-file');
   let running = false;
   let hideAt = 0;
   let tick: ReturnType<typeof setInterval> | undefined;
 
-  /** Validate the pasted message live, without a passphrase. */
+  /** Validate the pasted message live, without a passphrase. Only its size is visible. */
   const validate = (): boolean => {
     const v = input.value.trim();
     if (!v) {
@@ -34,9 +31,11 @@ export function initDecrypt(): { clear: () => void; hideOutput: () => void } {
       return false;
     }
     try {
-      const info = inspectMessage(v);
-      const p = info.kdfParams;
-      check.textContent = `✓ Valid CipherVault v${info.version} message · AES-256-GCM · ${describe(p.memoryKiB, p.iterations, p.parallelism)}`;
+      const m = inspectMessage(v);
+      check.textContent =
+        m.format === 1
+          ? '✓ CipherVault message in the older v1 format.'
+          : `✓ Looks like an encrypted message (${m.bytes.toLocaleString('en-US')} bytes). Its algorithm and settings are hidden and are found when you decrypt.`;
       check.className = 'hint ok';
       return true;
     } catch (e) {
@@ -50,6 +49,7 @@ export function initDecrypt(): { clear: () => void; hideOutput: () => void } {
     out.value = '';
     outCard.hidden = true;
     upgrade.hidden = true;
+    info.textContent = '';
     clearInterval(tick);
     timerEl.textContent = '';
   };
@@ -83,6 +83,7 @@ export function initDecrypt(): { clear: () => void; hideOutput: () => void } {
   pass.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') go.click();
   });
+  watchCapsLock([pass], $('dec-caps'));
 
   $('dec-paste').addEventListener('click', async () => {
     try {
@@ -128,20 +129,27 @@ export function initDecrypt(): { clear: () => void; hideOutput: () => void } {
     setBusy(go, true, 'Decrypting…');
     setStatus(status, 'Deriving key with Argon2id…', 'info');
     try {
-      const message = input.value.trim();
-      const text = await decrypt(message, pass.value);
+      const settings = getSettings();
+      const r = await decrypt(input.value.trim(), pass.value, settings.preset, (step, of) => {
+        setStatus(status, `Deriving key with Argon2id… (key strength ${step} of ${of})`, 'info');
+      });
       // Reached only after the authentication tag verified.
-      out.value = text;
+      out.value = r.text;
       outCard.hidden = false;
       setStatus(status, 'Decrypted and verified: the message is authentic and unmodified.', 'success');
 
-      const p = inspectMessage(message).kdfParams;
-      const preferred = PRESETS[getSettings().preset];
-      upgrade.hidden = !isWeakerThan(p, preferred);
-      upgrade.textContent =
-        'This message uses lighter key-derivation settings than your current preference. Consider re-encrypting it.';
+      const strength = r.preset === 'custom' ? 'custom key strength' : `${PRESET_INFO[r.preset].name} key strength`;
+      info.textContent = `Encrypted with ${algorithmName(r.algorithm)} · ${strength}${r.format === 1 ? ' · older v1 format' : ''}.`;
+      if (r.format === 1) {
+        upgrade.textContent =
+          'This message uses the older v1 format, whose header shows the algorithm and settings. Re-encrypt it to hide them.';
+        upgrade.hidden = false;
+      } else if (isWeakerPreset(r.preset, settings.preset)) {
+        upgrade.textContent = 'This message uses a lighter key strength than your current default. Consider re-encrypting it.';
+        upgrade.hidden = false;
+      }
 
-      if (getSettings().clearPassphraseAfterUse) {
+      if (settings.clearPassphraseAfterUse) {
         pass.value = '';
         maskAllPassphrases();
       }

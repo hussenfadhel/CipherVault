@@ -2,7 +2,8 @@ import { base64Decode, base64Encode } from './encoding';
 import { CipherVaultError } from './errors';
 
 /**
- * CipherVault message format, version 1.
+ * CipherVault message format, version 1 (legacy: still read, no longer written).
+ * New messages use format v2 (see v2.ts), which has no visible header.
  *
  * Text form:   Base64(envelope)      (standard alphabet, no padding, no prefix)
  *
@@ -48,8 +49,13 @@ export const HEADER_BYTES = 9 + SALT_BYTES + NONCE_BYTES; // 37
 
 /** Largest plaintext accepted, in UTF-8 bytes. */
 export const MAX_PLAINTEXT_BYTES = 1024 * 1024;
+/**
+ * Largest decoded message accepted, in bytes, for any format version
+ * (v2: 56-byte header + padded plaintext of up to 1 MiB + 4 KiB + two tags).
+ */
+export const MAX_MESSAGE_BYTES = 56 + MAX_PLAINTEXT_BYTES + 1 + 3072 + 2 * TAG_BYTES;
 /** Largest encoded message accepted (after removing whitespace). */
-export const MAX_ENCODED_CHARS = LEGACY_PREFIX.length + Math.ceil(((HEADER_BYTES + MAX_PLAINTEXT_BYTES + TAG_BYTES) * 4) / 3);
+export const MAX_ENCODED_CHARS = LEGACY_PREFIX.length + Math.ceil((MAX_MESSAGE_BYTES * 4) / 3);
 
 export interface KdfParams {
   /** Argon2 memory cost in KiB. */
@@ -121,11 +127,17 @@ export function serialize(header: Uint8Array, sealed: Uint8Array): string {
   return base64Encode(all);
 }
 
+export interface DecodedText {
+  bytes: Uint8Array;
+  /** Version named by a legacy "CipherVault:vN:" prefix, or null if there was none. */
+  prefixVersion: number | null;
+}
+
 /**
- * Parse and strictly validate a message. Never touches the passphrase and
- * never runs the KDF, so it is cheap and safe to call on any input.
+ * Turn message text into bytes: size limits, optional legacy prefix, and strict
+ * canonical Base64. Never touches the passphrase or runs the KDF.
  */
-export function parse(text: string): Envelope {
+export function decodeMessageText(text: string): DecodedText {
   if (typeof text !== 'string') throw new CipherVaultError('INVALID_FORMAT', 'Message must be text.');
   // Cheap guard before doing any work on huge inputs.
   if (text.length > MAX_ENCODED_CHARS * 2) {
@@ -153,12 +165,23 @@ export function parse(text: string): Envelope {
   }
 
   const bytes = base64Decode(body);
-  if (!bytes) {
+  if (!bytes || bytes.length === 0) {
     throw new CipherVaultError(
       'INVALID_FORMAT',
       'This is not a CipherVault encrypted message: it contains invalid characters or is incomplete.',
     );
   }
+  if (bytes.length > MAX_MESSAGE_BYTES) {
+    throw new CipherVaultError('INPUT_TOO_LARGE', 'Encrypted message is too large.');
+  }
+  return { bytes, prefixVersion };
+}
+
+/**
+ * Strictly validate a format-v1 envelope (the original format with a visible
+ * header). Throws if the bytes are not a well-formed v1 message.
+ */
+export function parseV1Bytes(bytes: Uint8Array, prefixVersion: number | null = null): Envelope {
   if (bytes.length < HEADER_BYTES + TAG_BYTES) {
     throw new CipherVaultError('INVALID_FORMAT', 'The message is too short; it may have been cut off.');
   }
@@ -200,4 +223,10 @@ export function parse(text: string): Envelope {
     sealed: bytes.slice(HEADER_BYTES),
     header: bytes.slice(0, HEADER_BYTES),
   };
+}
+
+/** Parse message text as a format-v1 envelope. */
+export function parse(text: string): Envelope {
+  const { bytes, prefixVersion } = decodeMessageText(text);
+  return parseV1Bytes(bytes, prefixVersion);
 }

@@ -1,16 +1,25 @@
 import { argon2id } from 'hash-wasm';
 import { describe, expect, it } from 'vitest';
-import { decryptText, encryptText, encryptWithParams, inspectMessage, PRESETS } from '../src/crypto/cipher';
+import { decryptText, encryptText, encryptV1WithParams, inspectMessage, PRESETS } from '../src/crypto/cipher';
 import { base64Decode, base64Encode } from '../src/crypto/encoding';
 import { CipherVaultError, type ErrorCode } from '../src/crypto/errors';
-import { HEADER_BYTES, LEGACY_PREFIX, TAG_BYTES, parse } from '../src/crypto/format';
+import { LEGACY_PREFIX, parse } from '../src/crypto/format';
+import {
+  ALGORITHM_IDS,
+  type AlgorithmId,
+  encryptedLength,
+  encryptV2WithParams,
+  PADDING_IDS,
+  pickRandomAlgorithm,
+  V2_HEADER,
+} from '../src/crypto/v2';
 
 // Tests use the cheapest accepted preset to stay fast; the code path is identical.
-const FAST = PRESETS.compatible;
+const FAST = { preset: 'compatible' } as const;
 const PASS = 'correct horse battery staple';
+const utf8 = new TextEncoder();
 
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
-const unhex = (s: string) => new Uint8Array(s.match(/../g)!.map((h) => parseInt(h, 16)));
 
 async function expectCode(p: Promise<unknown> | (() => unknown), code: ErrorCode) {
   try {
@@ -27,6 +36,11 @@ async function expectCode(p: Promise<unknown> | (() => unknown), code: ErrorCode
 function mutate(msg: string, fn: (b: Uint8Array) => Uint8Array): string {
   return base64Encode(fn(base64Decode(msg)!));
 }
+const flip = (pos: number) => (b: Uint8Array) => {
+  const c = b.slice();
+  c[pos < 0 ? c.length + pos : pos]! ^= 0x01;
+  return c;
+};
 
 describe('primitives (known-answer tests)', () => {
   it('Argon2id matches the reference implementation test vector', async () => {
@@ -50,89 +64,156 @@ describe('primitives (known-answer tests)', () => {
     );
     expect(hex(out)).toBe('cea7403d4d606b6e074ec5d3baf39d18' + 'd0d1c8a799996bf0265b98b5d48ab919');
   });
+
+  it('noble ChaCha20-Poly1305 agrees with Node/OpenSSL', async () => {
+    const { chacha20poly1305 } = await import('@noble/ciphers/chacha.js');
+    const { createCipheriv } = await import('node:crypto');
+    const key = new Uint8Array(32).map((_, i) => i * 7);
+    const nonce = new Uint8Array(12).map((_, i) => 200 - i);
+    const aad = utf8.encode('header');
+    const pt = utf8.encode('The quick brown fox jumps over the lazy dog');
+    const c = createCipheriv('chacha20-poly1305', key, nonce, { authTagLength: 16 });
+    c.setAAD(aad, { plaintextLength: pt.length });
+    const ref = Buffer.concat([c.update(pt), c.final(), c.getAuthTag()]);
+    expect(hex(chacha20poly1305(key, nonce, aad).encrypt(pt))).toBe(ref.toString('hex'));
+  });
 });
 
-describe('format v1 stability', () => {
-  // Produced by v1 with salt=00..0f, nonce=a0..ab, compatible preset. Must decrypt forever.
-  const GOLDEN =
-    'AQEBAABMAAIBAAECAwQFBgcICQoLDA0OD6ChoqOkpaanqKmqqyTQ5BVorYzWF+eg+ZtRKlamXpCHSMEiarM3ZyHmzJ5jqptP88IPe+8SWtvanMqbJYnzVAbSvvep2hopt3E6iX8';
-  // The same message as written by CipherVault 1.0.0, with its text prefix.
-  const GOLDEN_LEGACY = 'CipherVault:v1:' + GOLDEN;
-  const GOLDEN_TEXT = 'CipherVault golden vector v1 — مرحبا 🔐';
+/* ------------------------------------------------------------------ */
 
-  it('decrypts the committed golden vector', async () => {
-    expect(await decryptText(GOLDEN, PASS)).toBe(GOLDEN_TEXT);
+describe('format v2: frozen vectors (must decrypt forever)', () => {
+  // salt = 00..0f, nonce = 40..57, preset "compatible", padding "exact".
+  // Independently verified with tools/reference_decrypt.py (OpenSSL + libsodium + argon2-cffi).
+  const TEXT = 'CipherVault v2 vector — مرحبا 🔐';
+  const VECTORS: Record<AlgorithmId, string> = {
+    'aes-256-gcm':
+      'AAECAwQFBgcICQoLDA0OD0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV18XZytuyDhBRG5IvcDqrFHZdaUgh3f+rk2IPF1eLNai739R2g765t6QcV0heUNum05Vz8EHWsZuqpJlc1g9aPocPkJzjS6fb9ND',
+    'xchacha20-poly1305':
+      'AAECAwQFBgcICQoLDA0OD0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV42Ib0Od4Z2x06dUDUKhJbQ9vbNz+oiSyd/48avvJ3ADbXpugKxC9bN///5cyc6o0gg/JqPWl28iuGbl5mVKTra6EdOi+ruISAWt',
+    'chacha20-poly1305':
+      'AAECAwQFBgcICQoLDA0OD0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV6k256E1uC/deOi1tqUrXFXE4+uK9Evy4x19ZQScnOlcKkiMitQgj34XEpL96h0GfseVt602QshEt/nfyUH3HMmOUAnYCCtjI/yQ',
+    'aes-256-gcm-siv':
+      'AAECAwQFBgcICQoLDA0OD0BBQkNERUZHSElKS0xNTk9QUVJTVFVWVy3Nc7D3ZJbcf/vB7+qbsNCgv4x5CAxNH9eAHBbITpSoB6zihElrOP7ovOfYmv9X/ufIMhpANX0ph4ROMYwp0+x0LGGKEwqm7xOy',
+    cascade:
+      'AAECAwQFBgcICQoLDA0OD0BBQkNERUZHSElKS0xNTk9QUVJTVFVWVwUB1MZh+v0RMsZp1NfxAEUWGsvWeH8muZBC+lll2rFALzLeTo64UEKq1EZmCy2KWw84wyyd0YLO3V8ReaFshilTUbgBf2IdNQwxfR4yIr64/QjnTQHQ3rwkug',
+  };
+  const PADDED =
+    'AAECAwQFBgcICQoLDA0OD0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV42Ib0Od4Z2x06dUDUKhJbQOtad/+p5EqKqUhYuZFVB1CBka795iFzPr3yfZEX9wf9CX/gT2Z/C2KOa0as+UenAvyoUbPa4hjEOZs5BWCc19MyWpyY342DFbarNpD5d4q0yTAifSO3Zlr14bWlmHacebKdKE3MEgLGQzAysNJtNhJ76RySwFq6f4qJQFPz1lENj/YmE23Qyp';
+  const salt = new Uint8Array(16).map((_, i) => i);
+  const nonce = new Uint8Array(24).map((_, i) => 0x40 + i);
+
+  for (const alg of ALGORITHM_IDS) {
+    it(`${alg}: decrypts and is detected automatically`, async () => {
+      const r = await decryptText(VECTORS[alg], PASS, { preferredPreset: 'compatible' });
+      expect(r).toEqual({ text: TEXT, format: 2, algorithm: alg, preset: 'compatible' });
+    });
+    it(`${alg}: re-encrypts byte for byte`, async () => {
+      expect(await encryptV2WithParams(TEXT, PASS, alg, 'compatible', 'exact', salt, nonce)).toBe(VECTORS[alg]);
+    });
+  }
+
+  it('padded vector decrypts and is exactly 256 characters', async () => {
+    expect(PADDED.length).toBe(256);
+    expect((await decryptText(PADDED, PASS)).text).toBe('padded');
+  });
+});
+
+describe('format v2: nothing about the algorithm is visible', () => {
+  it('produces a uniformly sized output for every algorithm when padded', async () => {
+    const lengths = new Set<number>();
+    for (const alg of ALGORITHM_IDS) {
+      lengths.add((await encryptText('same text', PASS, { ...FAST, algorithm: alg, padding: 'b256' })).length);
+    }
+    expect([...lengths]).toEqual([256]);
   });
 
-  it('still decrypts messages carrying the 1.0.0 "CipherVault:v1:" prefix', async () => {
-    expect(await decryptText(GOLDEN_LEGACY, PASS)).toBe(GOLDEN_TEXT);
-    expect(await decryptText('  ' + GOLDEN_LEGACY.replace(/(.{30})/g, '$1\n'), PASS)).toBe(GOLDEN_TEXT);
+  it('has no fixed prefix or header bytes', async () => {
+    const starts = new Set<string>();
+    for (let i = 0; i < 6; i++) starts.add((await encryptText('x', PASS, FAST)).slice(0, 6));
+    expect(starts.size).toBe(6);
   });
 
-  it('re-encrypting with the same salt/nonce reproduces it byte for byte', async () => {
-    const salt = new Uint8Array(16).map((_, i) => i);
-    const nonce = new Uint8Array(12).map((_, i) => 0xa0 + i);
-    expect(await encryptWithParams(GOLDEN_TEXT, PASS, FAST, salt, nonce)).toBe(GOLDEN);
+  it('inspect reveals only the size', async () => {
+    const msg = await encryptText('secret', PASS, { ...FAST, algorithm: 'cascade' });
+    expect(inspectMessage(msg)).toEqual({ format: 2, bytes: base64Decode(msg)!.length });
   });
 
-  it('exposes the documented header layout', () => {
-    const env = parse(GOLDEN);
-    expect(env.version).toBe(1);
-    expect(env.kdfParams).toEqual({ memoryKiB: 19456, iterations: 2, parallelism: 1 });
-    expect(hex(env.salt)).toBe('000102030405060708090a0b0c0d0e0f');
-    expect(hex(env.nonce)).toBe('a0a1a2a3a4a5a6a7a8a9aaab');
-    expect(env.header.length).toBe(37);
-    expect(inspectMessage(GOLDEN)).toMatchObject({ algorithm: 'AES-256-GCM', kdf: 'Argon2id', tagBytes: 16 });
+  it('identical inputs never give identical output', async () => {
+    const a = await encryptText('same', PASS, FAST);
+    const b = await encryptText('same', PASS, FAST);
+    expect(a).not.toBe(b);
+    expect(a.slice(0, 22)).not.toBe(b.slice(0, 22)); // salt differs
+  });
+
+  it('random choice covers every algorithm and is detected on decrypt', async () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 400 && seen.size < ALGORITHM_IDS.length; i++) seen.add(pickRandomAlgorithm());
+    expect(seen.size).toBe(ALGORITHM_IDS.length);
+    const msg = await encryptText('random', PASS, { ...FAST, algorithm: 'random' });
+    expect((await decryptText(msg, PASS)).text).toBe('random');
+  });
+
+  it('finds the preset by trial, whatever the preferred order', async () => {
+    const msg = await encryptText('preset', PASS, { preset: 'compatible' });
+    const r = await decryptText(msg, PASS, { preferredPreset: 'standard' });
+    expect(r.preset).toBe('compatible');
   });
 });
 
 describe('round trip', () => {
-  const samples = [
-    'hello',
-    '',
-    'Arabic: السلام عليكم — emoji: 👩‍💻🔐 — CJK: 秘密',
-    'line1\nline2\r\n\ttabbed  ',
-    'x'.repeat(200_000),
-  ];
+  const samples = ['hello', '', 'Arabic: السلام عليكم — emoji: 👩‍💻🔐 — CJK: 秘密', 'line1\nline2\r\n\ttabbed  ', 'x'.repeat(200_000)];
   for (const s of samples) {
     it(`preserves ${JSON.stringify(s.slice(0, 24))}${s.length > 24 ? '…' : ''}`, async () => {
-      const msg = await encryptText(s, PASS, FAST);
-      expect(msg.startsWith('AQEB')).toBe(true); // version 1, AES-256-GCM, Argon2id
-      expect(msg).not.toContain(':');
-      expect(await decryptText(msg, PASS)).toBe(s);
+      for (const algorithm of ['aes-256-gcm', 'cascade'] as const) {
+        const msg = await encryptText(s, PASS, { ...FAST, algorithm });
+        expect((await decryptText(msg, PASS)).text).toBe(s);
+      }
     });
   }
 
-  it('uses the standard preset by default and records parameters in the message', async () => {
-    const msg = await encryptText('default', PASS);
-    expect(inspectMessage(msg).kdfParams).toEqual(PRESETS.standard);
-    expect(await decryptText(msg, PASS)).toBe('default');
+  it('text ending in NUL characters survives padding removal', async () => {
+    const s = 'ends with\u0000\u0000';
+    expect((await decryptText(await encryptText(s, PASS, { ...FAST, padding: 'b1024' }), PASS)).text).toBe(s);
   });
 
-  it('produces different output every time, with fresh salt and nonce', async () => {
-    const a = parse(await encryptText('same', PASS, FAST));
-    const b = parse(await encryptText('same', PASS, FAST));
-    expect(hex(a.salt)).not.toBe(hex(b.salt));
-    expect(hex(a.nonce)).not.toBe(hex(b.nonce));
-    expect(hex(a.sealed)).not.toBe(hex(b.sealed));
+  it('standard preset is the default', async () => {
+    const msg = await encryptText('default', PASS);
+    expect(await decryptText(msg, PASS)).toMatchObject({ preset: 'standard', algorithm: 'aes-256-gcm' });
+  });
+
+  it('strong preset round-trips', async () => {
+    const msg = await encryptText('strong', PASS, { preset: 'strong', algorithm: 'xchacha20-poly1305' });
+    expect(await decryptText(msg, PASS, { preferredPreset: 'strong' })).toMatchObject({ text: 'strong', preset: 'strong' });
   });
 
   it('survives line wrapping and surrounding whitespace from messengers', async () => {
     const msg = await encryptText('wrapped', PASS, FAST);
-    const wrapped = '  \n' + msg.replace(/(.{20})/g, '$1\n') + '\n ';
-    expect(await decryptText(wrapped, PASS)).toBe('wrapped');
+    expect((await decryptText('  \n' + msg.replace(/(.{20})/g, '$1\n') + '\n ', PASS)).text).toBe('wrapped');
   });
 
   it('treats NFC and NFD forms of a passphrase as the same passphrase', async () => {
-    const nfc = 'café-über-ñandú';
-    const msg = await encryptText('accents', nfc.normalize('NFC'), FAST);
-    expect(await decryptText(msg, nfc.normalize('NFD'))).toBe('accents');
+    const p = 'café-über-ñandú';
+    const msg = await encryptText('accents', p.normalize('NFC'), FAST);
+    expect((await decryptText(msg, p.normalize('NFD'))).text).toBe('accents');
   });
 
   it('output uses no characters that messengers treat as formatting', async () => {
-    const msg = await encryptText('a'.repeat(5000), PASS, FAST);
-    expect(msg).toMatch(/^[A-Za-z0-9+/]+$/);
+    expect(await encryptText('a'.repeat(5000), PASS, FAST)).toMatch(/^[A-Za-z0-9+/]+$/);
   });
+});
+
+describe('size: encryptedLength() predicts the real output exactly', () => {
+  for (const alg of ALGORITHM_IDS) {
+    it(alg, async () => {
+      for (const padding of PADDING_IDS) {
+        for (const text of ['', 'abc', 'مرحبا'.repeat(40)]) {
+          const msg = await encryptText(text, PASS, { ...FAST, algorithm: alg, padding });
+          expect(msg.length, `${padding} ${text.length}`).toBe(encryptedLength(utf8.encode(text).length, alg, padding));
+          if (padding !== 'exact') expect(msg.length % { b256: 256, b1024: 1024, b4096: 4096 }[padding]).toBe(0);
+        }
+      }
+    });
+  }
 });
 
 describe('authentication', () => {
@@ -148,33 +229,24 @@ describe('authentication', () => {
     await expectCode(encryptText('secret', '', FAST), 'EMPTY_PASSPHRASE');
   });
 
-  it('detects a modification anywhere in salt, nonce, ciphertext or tag', async () => {
-    const msg = await encryptText('integrity matters', PASS, FAST);
-    const total = HEADER_BYTES + 'integrity matters'.length + TAG_BYTES;
-    const positions = [9, 20, 25, 36, HEADER_BYTES, HEADER_BYTES + 5, total - TAG_BYTES, total - 1];
-    for (const pos of positions) {
-      const bad = mutate(msg, (b) => {
-        const c = b.slice();
-        c[pos]! ^= 0x01;
-        return c;
-      });
-      await expectCode(decryptText(bad, PASS), 'AUTH_FAILED');
-    }
-  });
-
-  it('detects a changed KDF parameter that is still inside the bounds', async () => {
-    const msg = await encryptText('params', PASS, FAST);
-    const bad = mutate(msg, (b) => {
-      const c = b.slice();
-      c[7] = 3; // iterations 2 -> 3
-      return c;
+  for (const alg of ALGORITHM_IDS) {
+    it(`${alg}: with the right passphrase, any change to nonce, ciphertext or tag is TAMPERED`, async () => {
+      const msg = await encryptText('integrity matters', PASS, { ...FAST, algorithm: alg });
+      for (const pos of [16, 39, V2_HEADER, V2_HEADER + 3, -1, -17]) {
+        await expectCode(decryptText(mutate(msg, flip(pos)), PASS), 'TAMPERED');
+      }
     });
-    await expectCode(decryptText(bad, PASS), 'AUTH_FAILED');
+  }
+
+  it('a changed salt or commitment looks like a wrong passphrase', async () => {
+    const msg = await encryptText('x', PASS, FAST);
+    await expectCode(decryptText(mutate(msg, flip(0)), PASS), 'AUTH_FAILED');
+    await expectCode(decryptText(mutate(msg, flip(45)), PASS), 'AUTH_FAILED');
   });
 
   it('detects truncation and appended data', async () => {
     const msg = await encryptText('length', PASS, FAST);
-    await expectCode(decryptText(mutate(msg, (b) => b.slice(0, -1)), PASS), 'AUTH_FAILED');
+    await expectCode(decryptText(mutate(msg, (b) => b.slice(0, -1)), PASS), 'TAMPERED');
     await expectCode(
       decryptText(
         mutate(msg, (b) => {
@@ -184,7 +256,7 @@ describe('authentication', () => {
         }),
         PASS,
       ),
-      'AUTH_FAILED',
+      'TAMPERED',
     );
   });
 });
@@ -194,11 +266,15 @@ describe('strict payload validation (no key derivation is attempted)', () => {
     await expectCode(decryptText('hello world', PASS), 'INVALID_FORMAT');
     await expectCode(decryptText('Hello, how are you?', PASS), 'INVALID_FORMAT');
     await expectCode(decryptText('ciphervault:v1:AAAA', PASS), 'INVALID_FORMAT');
-    // Valid Base64 of the right length, but not a v1 header.
-    await expectCode(decryptText(base64Encode(new Uint8Array(80).fill(7)), PASS), 'INVALID_FORMAT');
+    await expectCode(decryptText('', PASS), 'INVALID_FORMAT');
   });
 
-  it('rejects unknown future versions with a clear code', async () => {
+  it('rejects messages too short to be v2', async () => {
+    await expectCode(decryptText(base64Encode(new Uint8Array(72).fill(7)), PASS), 'INVALID_FORMAT');
+    await expectCode(() => inspectMessage(base64Encode(new Uint8Array(40))), 'INVALID_FORMAT');
+  });
+
+  it('rejects unknown future versions named by a prefix', async () => {
     await expectCode(decryptText('CipherVault:v2:AQEB', PASS), 'UNSUPPORTED_VERSION');
   });
 
@@ -212,45 +288,56 @@ describe('strict payload validation (no key derivation is attempted)', () => {
     expect(base64Decode('AA')).toEqual(new Uint8Array([0]));
   });
 
-  it('rejects messages that are too short', async () => {
-    await expectCode(decryptText(base64Encode(new Uint8Array(HEADER_BYTES + TAG_BYTES - 1)), PASS), 'INVALID_FORMAT');
+  it('enforces the size limit on both sides', async () => {
+    await expectCode(encryptText('x'.repeat(1024 * 1024 + 1), PASS, FAST), 'INPUT_TOO_LARGE');
+    await expectCode(() => inspectMessage('A'.repeat(4 * 1024 * 1024)), 'INPUT_TOO_LARGE');
   });
 
-  it('rejects an unknown version byte, and one that disagrees with a legacy prefix', async () => {
-    const msg = await encryptText('v', PASS, FAST);
-    const v9 = mutate(msg, (b) => ((b[0] = 9), b));
-    await expectCode(() => parse(v9), 'INVALID_FORMAT');
-    await expectCode(() => parse(LEGACY_PREFIX + v9), 'INVALID_FORMAT');
+  it('rejects unknown encryption options', async () => {
+    await expectCode(encryptText('x', PASS, { algorithm: 'rot13' as AlgorithmId, preset: 'compatible' }), 'UNSUPPORTED_PARAMS');
+  });
+});
+
+/* ------------------------------------------------------------------ */
+
+describe('legacy format v1 (read-only)', () => {
+  const GOLDEN =
+    'AQEBAABMAAIBAAECAwQFBgcICQoLDA0OD6ChoqOkpaanqKmqqyTQ5BVorYzWF+eg+ZtRKlamXpCHSMEiarM3ZyHmzJ5jqptP88IPe+8SWtvanMqbJYnzVAbSvvep2hopt3E6iX8';
+  const GOLDEN_LEGACY = 'CipherVault:v1:' + GOLDEN; // as written by CipherVault 1.0.0
+  const GOLDEN_TEXT = 'CipherVault golden vector v1 — مرحبا 🔐';
+
+  it('decrypts the committed v1 vector, with and without the 1.0.0 prefix', async () => {
+    expect(await decryptText(GOLDEN, PASS)).toEqual({ text: GOLDEN_TEXT, format: 1, algorithm: 'aes-256-gcm', preset: 'compatible' });
+    expect((await decryptText(GOLDEN_LEGACY, PASS)).text).toBe(GOLDEN_TEXT);
+    expect((await decryptText('  ' + GOLDEN_LEGACY.replace(/(.{30})/g, '$1\n'), PASS)).text).toBe(GOLDEN_TEXT);
   });
 
-  it('rejects unknown algorithm identifiers', async () => {
-    const msg = await encryptText('alg', PASS, FAST);
-    await expectCode(() => parse(mutate(msg, (b) => ((b[1] = 2), b))), 'UNSUPPORTED_PARAMS');
-    await expectCode(() => parse(mutate(msg, (b) => ((b[2] = 2), b))), 'UNSUPPORTED_PARAMS');
+  it('the v1 writer still reproduces the vector byte for byte', async () => {
+    const salt = new Uint8Array(16).map((_, i) => i);
+    const nonce = new Uint8Array(12).map((_, i) => 0xa0 + i);
+    expect(await encryptV1WithParams(GOLDEN_TEXT, PASS, PRESETS.compatible, salt, nonce)).toBe(GOLDEN);
   });
 
-  it('refuses weak (downgraded) and excessive (DoS) KDF parameters', async () => {
-    const msg = await encryptText('kdf', PASS, FAST);
+  it('inspect shows v1 parameters (they were visible in that format)', () => {
+    expect(inspectMessage(GOLDEN)).toMatchObject({ format: 1, kdfParams: { memoryKiB: 19456, iterations: 2, parallelism: 1 } });
+  });
+
+  it('wrong passphrase on v1 is AUTH_FAILED; tampering is detected', async () => {
+    await expectCode(decryptText(GOLDEN, 'nope'), 'AUTH_FAILED');
+    await expectCode(decryptText(mutate(GOLDEN, flip(-1)), PASS), 'AUTH_FAILED');
+    await expectCode(decryptText(LEGACY_PREFIX + mutate(GOLDEN, flip(-1)), PASS), 'AUTH_FAILED');
+  });
+
+  it('refuses weak or excessive v1 KDF parameters before deriving a key', () => {
     const setMem = (kib: number) =>
-      mutate(msg, (b) => {
+      mutate(GOLDEN, (b) => {
         new DataView(b.buffer, b.byteOffset).setUint32(3, kib, false);
         return b;
       });
-    await expectCode(() => parse(setMem(8)), 'UNSUPPORTED_PARAMS');
-    await expectCode(() => parse(setMem(4 * 1024 * 1024)), 'UNSUPPORTED_PARAMS');
-    await expectCode(() => parse(mutate(msg, (b) => ((b[7] = 0), b))), 'UNSUPPORTED_PARAMS');
-    await expectCode(() => parse(mutate(msg, (b) => ((b[7] = 200), b))), 'UNSUPPORTED_PARAMS');
-    await expectCode(() => parse(mutate(msg, (b) => ((b[8] = 0), b))), 'UNSUPPORTED_PARAMS');
-    await expectCode(() => parse(mutate(msg, (b) => ((b[8] = 64), b))), 'UNSUPPORTED_PARAMS');
-  });
-
-  it('refuses to encrypt with out-of-range parameters', async () => {
-    await expectCode(encryptText('x', PASS, { memoryKiB: 1024, iterations: 1, parallelism: 1 }), 'UNSUPPORTED_PARAMS');
-  });
-
-  it('enforces the size limit on both sides', async () => {
-    await expectCode(encryptText('x'.repeat(1024 * 1024 + 1), PASS, FAST), 'INPUT_TOO_LARGE');
-    await expectCode(() => parse('A'.repeat(4 * 1024 * 1024)), 'INPUT_TOO_LARGE');
+    // Without a prefix such a message is no longer v1-shaped; with the prefix it must be rejected.
+    expect(() => parse(LEGACY_PREFIX + setMem(8))).toThrow(CipherVaultError);
+    expect(() => parse(LEGACY_PREFIX + setMem(4 * 1024 * 1024))).toThrow(CipherVaultError);
+    expect(() => parse(LEGACY_PREFIX + mutate(GOLDEN, (b) => ((b[7] = 0), b)))).toThrow(CipherVaultError);
   });
 });
 
@@ -260,6 +347,6 @@ describe('Base64 codec', () => {
       const b = new Uint8Array(n).map((_, i) => (i * 37 + n * 11) & 0xff);
       expect(base64Decode(base64Encode(b))).toEqual(b);
     }
-    expect(base64Encode(unhex('fbff'))).toBe('+/8');
+    expect(base64Encode(new Uint8Array([0xfb, 0xff]))).toBe('+/8');
   });
 });

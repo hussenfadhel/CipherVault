@@ -82,7 +82,7 @@ export function wirePassphraseToggles(): void {
   });
 }
 
-function setPassVisible(btn: HTMLButtonElement, show: boolean): void {
+export function setPassVisible(btn: HTMLButtonElement, show: boolean): void {
   for (const id of btn.dataset.togglePass!.split(' ')) $<HTMLInputElement>(id).type = show ? 'text' : 'password';
   btn.setAttribute('aria-pressed', String(show));
   btn.setAttribute('aria-label', show ? 'Hide passphrase' : 'Show passphrase');
@@ -159,4 +159,16 @@ export function downloadText(text: string, filename: string): void {
 export function formatCount(text: string): string {
   const chars = Array.from(text).length;
   return `${chars.toLocaleString()} character${chars === 1 ? '' : 's'}`;
+}
+
+/** Show a warning while Caps Lock is on in any of the given fields. */
+export function watchCapsLock(inputs: HTMLInputElement[], warning: HTMLElement): void {
+  const check = (e: KeyboardEvent) => {
+    if (typeof e.getModifierState === 'function') warning.hidden = !e.getModifierState('CapsLock');
+  };
+  for (const input of inputs) {
+    input.addEventListener('keydown', check);
+    input.addEventListener('keyup', check);
+    input.addEventListener('blur', () => (warning.hidden = true));
+  }
 }

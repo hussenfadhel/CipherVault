@@ -23,6 +23,9 @@ const CSP = [
   "form-action 'none'",
   "base-uri 'none'",
   "object-src 'none'",
+  // DOM-XSS hardening: string-to-HTML sinks are blocked; the only policy allows same-origin script URLs.
+  "require-trusted-types-for 'script'",
+  'trusted-types ciphervault',
 ].join('; ');
 
 const PUBLIC_FILES = ['manifest.webmanifest', 'icon.svg', 'icon-maskable.svg'];

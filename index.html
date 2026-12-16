@@ -29,6 +29,7 @@
       <symbol id="i-offline" viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10 5.1M5 12.6a10 10 0 0 1 3-1.8M19 12.6a10 10 0 0 0-5.3-2.4M8.5 16.4a5 5 0 0 1 5.6-.8M12 20h.01M3 3l18 18"/></symbol>
     </svg>
 
+    <noscript><p class="note warn-note">CipherVault needs JavaScript to run. Nothing is sent anywhere.</p></noscript>
     <a class="skip" href="#main">Skip to content</a>
 
     <header class="topbar">
@@ -95,7 +96,10 @@
 
           <div class="grid-2">
             <div class="field">
-              <label for="enc-pass">Passphrase</label>
+              <div class="field-head">
+                <label for="enc-pass">Passphrase</label>
+                <button type="button" class="btn btn-small btn-secondary" id="enc-generate">Generate</button>
+              </div>
               <div class="pw">
                 <input id="enc-pass" type="password" autocomplete="off" spellcheck="false" autocapitalize="off"
                   data-lpignore="true" data-1p-ignore aria-describedby="enc-strength-hint" />
@@ -105,9 +109,12 @@
               </div>
               <div class="meter" id="enc-meter" data-level="0" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
               <p class="hint" id="enc-strength-hint" aria-live="polite"></p>
+              <p class="hint bad" id="enc-caps" role="alert" hidden>Caps Lock is on.</p>
             </div>
             <div class="field">
-              <label for="enc-pass2">Confirm passphrase</label>
+              <div class="field-head">
+                <label for="enc-pass2">Confirm passphrase</label>
+              </div>
               <div class="pw">
                 <input id="enc-pass2" type="password" autocomplete="off" spellcheck="false" autocapitalize="off"
                   data-lpignore="true" data-1p-ignore aria-describedby="enc-match" />
@@ -115,6 +122,30 @@
               <p class="hint" id="enc-match" aria-live="polite"></p>
             </div>
           </div>
+
+          <details class="options" id="enc-options" open>
+            <summary>
+              <span class="options-title">Encryption options</span>
+              <span class="options-summary" id="enc-opt-summary"></span>
+            </summary>
+            <fieldset class="radio-cards sized" id="enc-alg">
+              <legend>Algorithm <span class="legend-note">· size of the encrypted message for your text</span></legend>
+            </fieldset>
+            <div class="grid-2">
+              <div class="field">
+                <label for="enc-preset">Key strength (Argon2id)</label>
+                <select id="enc-preset" autocomplete="off"></select>
+              </div>
+              <div class="field">
+                <label for="enc-padding">Output size (hides the text length)</label>
+                <select id="enc-padding" autocomplete="off"></select>
+              </div>
+            </div>
+            <p class="hint">
+              The encrypted message does not reveal which algorithm, key strength or size option was used.
+              CipherVault works them out when you decrypt.
+            </p>
+          </details>
 
           <div class="actions">
             <button type="button" class="btn btn-primary" id="enc-go"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>Encrypt</span></button>
@@ -129,7 +160,7 @@
               <label for="enc-out">Encrypted message</label>
               <span class="counter" id="enc-out-count"></span>
             </div>
-            <textarea id="enc-out" rows="6" readonly spellcheck="false" class="mono"></textarea>
+            <textarea id="enc-out" rows="6" readonly autocomplete="off" spellcheck="false" class="mono"></textarea>
           </div>
           <div class="actions">
             <button type="button" class="btn btn-primary" id="enc-copy"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy</button>
@@ -165,6 +196,7 @@
                 <svg aria-hidden="true"><use href="#i-eye"/></svg>
               </button>
             </div>
+            <p class="hint bad" id="dec-caps" role="alert" hidden>Caps Lock is on.</p>
           </div>
 
           <div class="actions">
@@ -180,13 +212,18 @@
               <label for="dec-out">Decrypted text</label>
               <span class="counter" id="dec-timer"></span>
             </div>
-            <textarea id="dec-out" rows="7" readonly spellcheck="false"></textarea>
+            <textarea id="dec-out" rows="7" readonly autocomplete="off" spellcheck="false"></textarea>
           </div>
           <div class="actions">
             <button type="button" class="btn btn-primary" id="dec-copy"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy</button>
             <button type="button" class="btn btn-secondary" id="dec-hide"><svg aria-hidden="true"><use href="#i-eye-off"/></svg>Hide</button>
           </div>
-          <p class="hint" id="dec-upgrade" hidden></p>
+          <p class="hint" id="dec-info"></p>
+          <p class="hint warn" id="dec-upgrade" hidden></p>
+          <p class="hint">
+            Clipboard history and cloud clipboard (Windows <kbd>Win</kbd>+<kbd>V</kbd>, some phone keyboards) can keep
+            copies of anything you copy.
+          </p>
         </div>
       </section>
 
@@ -208,14 +245,19 @@
         </div>
 
         <div class="card">
-          <h2>Encryption strength</h2>
+          <h2>Defaults for new messages</h2>
+          <div class="setting">
+            <label for="set-alg">Algorithm</label>
+            <select id="set-alg"></select>
+          </div>
+          <div class="setting">
+            <label for="set-padding">Output size</label>
+            <select id="set-padding"></select>
+          </div>
           <fieldset class="radio-cards" id="set-preset">
-            <legend class="sr-only">Key-derivation strength for new messages</legend>
-            <label><input type="radio" name="preset" value="compatible" /><span><strong>Compatible</strong><small>Argon2id · 19 MiB · 2 passes. For older phones.</small></span></label>
-            <label><input type="radio" name="preset" value="standard" /><span><strong>Standard</strong> <em>recommended</em><small>Argon2id · 64 MiB · 3 passes · 4 lanes (RFC 9106).</small></span></label>
-            <label><input type="radio" name="preset" value="strong" /><span><strong>Strong</strong><small>Argon2id · 256 MiB · 4 passes · 4 lanes. Slower; needs more memory.</small></span></label>
+            <legend class="setting-legend">Key strength (Argon2id)</legend>
           </fieldset>
-          <p class="hint">Applies to new messages. Each message records its own settings, so older messages always decrypt.</p>
+          <p class="hint">You can change these for each message on the Encrypt screen. Older messages always decrypt.</p>
           <div class="setting">
             <label for="set-weak">Block weak passphrases</label>
             <input type="checkbox" id="set-weak" role="switch" />
@@ -266,23 +308,26 @@
         <div class="card">
           <h2>How it works</h2>
           <ol>
-            <li>A random 16-byte <strong>salt</strong> and 12-byte <strong>nonce</strong> are generated with the browser's cryptographically secure generator.</li>
-            <li>Your passphrase (Unicode NFC) and the salt go through <strong>Argon2id</strong>, a memory-hard function that makes guessing slow and expensive, producing a 256-bit key.</li>
-            <li>The text is encrypted with <strong>AES-256-GCM</strong>. Its 128-bit authentication tag also covers the message header, so any change to the message is detected.</li>
-            <li>Everything needed to decrypt, except the passphrase, is packed into one portable Base64 string. Its first byte records the format version, so every current message begins with <code>AQEB</code>.</li>
+            <li>A random 16-byte <strong>salt</strong> and 24-byte <strong>nonce</strong> are generated with the browser's cryptographically secure generator.</li>
+            <li>Your passphrase (Unicode NFC) and the salt go through <strong>Argon2id</strong>, a memory-hard function that makes every guess slow and expensive.</li>
+            <li><strong>HKDF-SHA-256</strong> turns that result into a separate key for the chosen cipher, plus a 16-byte <strong>key commitment</strong>.</li>
+            <li>The text is padded (optionally to a fixed size) and encrypted with an authenticated cipher. Its tag also covers the salt, nonce and commitment, so any change is detected.</li>
+            <li>The result is one Base64 string. It contains no readable header: nothing in it says which cipher, key strength or format was used. CipherVault finds them by trying each one when you decrypt.</li>
           </ol>
         </div>
 
         <div class="card">
-          <h2>Parameters (format v1)</h2>
+          <h2>Algorithms</h2>
           <table class="params">
             <tbody>
-              <tr><th scope="row">Cipher</th><td>AES-256-GCM, 96-bit nonce, 128-bit tag (Web Crypto API)</td></tr>
-              <tr><th scope="row">Key derivation</th><td>Argon2id v1.3, 32-byte output (hash-wasm)</td></tr>
-              <tr><th scope="row">Default cost</th><td>64 MiB memory, 3 passes, 4 lanes</td></tr>
-              <tr><th scope="row">Accepted cost</th><td>19 MiB – 1 GiB memory, 1–10 passes, 1–8 lanes</td></tr>
-              <tr><th scope="row">Salt / nonce</th><td>16 / 12 random bytes, new for every message</td></tr>
-              <tr><th scope="row">Authenticated data</th><td>Full header: version, algorithms, cost, salt, nonce</td></tr>
+              <tr><th scope="row">AES-256-GCM</th><td>NIST SP 800-38D · Web Crypto API (native)</td></tr>
+              <tr><th scope="row">XChaCha20-Poly1305</th><td>192-bit nonce · @noble/ciphers (audited)</td></tr>
+              <tr><th scope="row">ChaCha20-Poly1305</th><td>RFC 8439 · @noble/ciphers</td></tr>
+              <tr><th scope="row">AES-256-GCM-SIV</th><td>RFC 8452, nonce-misuse resistant · @noble/ciphers</td></tr>
+              <tr><th scope="row">Cascade</th><td>XChaCha20-Poly1305 inside AES-256-GCM, independent keys</td></tr>
+              <tr><th scope="row">Key derivation</th><td>Argon2id v1.3 (hash-wasm) → HKDF-SHA-256 (Web Crypto)</td></tr>
+              <tr><th scope="row">Key strength</th><td>Compatible 19 MiB/2 · Standard 64 MiB/3/4 lanes · Strong 256 MiB/4/4 lanes</td></tr>
+              <tr><th scope="row">Message layout</th><td>salt 16 · nonce 24 · commitment 16 · ciphertext · tag 16 (32 for cascade)</td></tr>
               <tr><th scope="row">Encoding</th><td>Standard Base64, no padding (no characters messengers treat as formatting)</td></tr>
             </tbody>
           </table>
@@ -300,7 +345,7 @@
             <li><strong>Weak passphrases.</strong> Security depends entirely on your passphrase. Use 5 or more random words, or 16+ random characters.</li>
             <li><strong>A compromised device.</strong> Malware, keyloggers or screen recorders can capture what you type.</li>
             <li><strong>Lost passphrases.</strong> There is no recovery.</li>
-            <li><strong>Message length.</strong> The size of the encrypted message reveals the approximate length of the text.</li>
+            <li><strong>Message length</strong>, unless you choose a rounded output size: with "Exact size" the message is 73–89 bytes longer than the text.</li>
           </ul>
         </div>
 
@@ -308,7 +353,7 @@
           <h2>Privacy</h2>
           <ul>
             <li>No accounts, servers, analytics, ads or telemetry. All cryptography runs on this device.</li>
-            <li>The app's Content-Security-Policy forbids the page from making any network connection (<code>connect-src 'none'</code>).</li>
+            <li>The app's Content-Security-Policy forbids the page from making any network connection (<code>connect-src 'none'</code>) and enforces Trusted Types. The app refuses to run inside a frame on another site.</li>
             <li>Once installed or loaded, it works with no internet connection.</li>
             <li>Only display preferences are saved. Passphrases and text are never stored.</li>
           </ul>
