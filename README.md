@@ -11,6 +11,8 @@ the encrypted message is unreadable, and any change to it is detected.
   from making network connections by its Content-Security-Policy
 - Installable on Windows, macOS, Linux, Android and iOS as a Progressive Web App
 
+**Open the app:** https://hussenfadhel.github.io/CipherVault/ (then choose *Install* in your browser to use it offline).
+
 See [docs/SECURITY.md](docs/SECURITY.md) for the full cryptographic specification,
 threat model, parameters and migration strategy.
 
