@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en" translate="no">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="google" content="notranslate" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0f766e" />
+    <meta name="description" content="Encrypt text with a passphrase only you know. Works fully offline." />
+    <title>CipherVault</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+  </head>
+  <body>
+    <svg width="0" height="0" class="sprite" aria-hidden="true">
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+      <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></symbol>
+      <symbol id="i-paste" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11h6M9 15h4"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></symbol>
+      <symbol id="i-offline" viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10 5.1M5 12.6a10 10 0 0 1 3-1.8M19 12.6a10 10 0 0 0-5.3-2.4M8.5 16.4a5 5 0 0 1 5.6-.8M12 20h.01M3 3l18 18"/></symbol>
+    </svg>
+
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="topbar">
+      <a class="brand" href="#/" aria-label="CipherVault home">
+        <svg class="brand-mark" aria-hidden="true"><use href="#i-lock"/></svg>
+        <span>CipherVault</span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="#/" data-route="home"><svg aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
+        <a href="#/encrypt" data-route="encrypt"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>Encrypt</span></a>
+        <a href="#/decrypt" data-route="decrypt"><svg aria-hidden="true"><use href="#i-unlock"/></svg><span>Decrypt</span></a>
+        <a href="#/settings" data-route="settings"><svg aria-hidden="true"><use href="#i-gear"/></svg><span>Settings</span></a>
+        <a href="#/about" data-route="about"><svg aria-hidden="true"><use href="#i-shield"/></svg><span>Security</span></a>
+      </nav>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <!-- HOME -->
+      <section class="screen" data-screen="home" aria-labelledby="home-title">
+        <div class="hero">
+          <div class="hero-badge"><svg aria-hidden="true"><use href="#i-offline"/></svg> Works offline · Nothing leaves this device</div>
+          <h1 id="home-title">Lock any text with a passphrase only you know.</h1>
+          <p class="lead">
+            CipherVault turns notes, keys and secrets into an encrypted message you can safely keep in
+            Telegram, WhatsApp, GitHub or Google Drive. Without your passphrase, it is unreadable.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="#/encrypt"><svg aria-hidden="true"><use href="#i-lock"/></svg>Encrypt text</a>
+            <a class="btn btn-secondary btn-lg" href="#/decrypt"><svg aria-hidden="true"><use href="#i-unlock"/></svg>Decrypt message</a>
+          </div>
+        </div>
+        <ul class="features">
+          <li>
+            <h2>Strong, standard cryptography</h2>
+            <p>AES-256-GCM authenticated encryption with an Argon2id-derived key. Tampering is detected.</p>
+          </li>
+          <li>
+            <h2>Private by design</h2>
+            <p>No accounts, no servers, no analytics. Your passphrase is never stored or sent anywhere.</p>
+          </li>
+          <li>
+            <h2>Different every time</h2>
+            <p>A fresh random salt and nonce for each message, so identical text never looks the same.</p>
+          </li>
+        </ul>
+        <p class="note warn-note">
+          <strong>Remember your passphrase.</strong> There is no recovery, reset or back door. A lost passphrase means
+          the message is gone for good.
+        </p>
+      </section>
+
+      <!-- ENCRYPT -->
+      <section class="screen" data-screen="encrypt" aria-labelledby="enc-title" hidden>
+        <h1 id="enc-title">Encrypt</h1>
+        <div class="card">
+          <div class="field">
+            <div class="field-head">
+              <label for="enc-text">Text to encrypt</label>
+              <span class="counter" id="enc-count" aria-live="off">0 characters</span>
+            </div>
+            <textarea id="enc-text" rows="7" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"
+              placeholder="Type or paste the text you want to protect…"></textarea>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="enc-pass">Passphrase</label>
+              <div class="pw">
+                <input id="enc-pass" type="password" autocomplete="off" spellcheck="false" autocapitalize="off"
+                  data-lpignore="true" data-1p-ignore aria-describedby="enc-strength-hint" />
+                <button type="button" class="icon-btn" data-toggle-pass="enc-pass enc-pass2" aria-pressed="false" aria-label="Show passphrase">
+                  <svg aria-hidden="true"><use href="#i-eye"/></svg>
+                </button>
+              </div>
+              <div class="meter" id="enc-meter" data-level="0" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+              <p class="hint" id="enc-strength-hint" aria-live="polite"></p>
+            </div>
+            <div class="field">
+              <label for="enc-pass2">Confirm passphrase</label>
+              <div class="pw">
+                <input id="enc-pass2" type="password" autocomplete="off" spellcheck="false" autocapitalize="off"
+                  data-lpignore="true" data-1p-ignore aria-describedby="enc-match" />
+              </div>
+              <p class="hint" id="enc-match" aria-live="polite"></p>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn btn-primary" id="enc-go"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>Encrypt</span></button>
+            <button type="button" class="btn btn-ghost" id="enc-clear"><svg aria-hidden="true"><use href="#i-trash"/></svg>Clear</button>
+          </div>
+          <p class="status" id="enc-status" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="card output" id="enc-out-card" hidden>
+          <div class="field">
+            <div class="field-head">
+              <label for="enc-out">Encrypted message</label>
+              <span class="counter" id="enc-out-count"></span>
+            </div>
+            <textarea id="enc-out" rows="6" readonly spellcheck="false" class="mono"></textarea>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn btn-primary" id="enc-copy"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy</button>
+            <button type="button" class="btn btn-secondary" id="enc-save"><svg aria-hidden="true"><use href="#i-download"/></svg>Save as file</button>
+          </div>
+          <p class="hint">Safe to store anywhere. Only someone with the passphrase can read it.</p>
+        </div>
+      </section>
+
+      <!-- DECRYPT -->
+      <section class="screen" data-screen="decrypt" aria-labelledby="dec-title" hidden>
+        <h1 id="dec-title">Decrypt</h1>
+        <div class="card">
+          <div class="field">
+            <div class="field-head">
+              <label for="dec-in">Encrypted message</label>
+              <span class="field-tools">
+                <button type="button" class="btn btn-small btn-secondary" id="dec-paste"><svg aria-hidden="true"><use href="#i-paste"/></svg>Paste</button>
+                <button type="button" class="btn btn-small btn-secondary" id="dec-open"><svg aria-hidden="true"><use href="#i-file"/></svg>Open file</button>
+                <input type="file" id="dec-file" accept=".txt,.cvault,text/plain" hidden />
+              </span>
+            </div>
+            <textarea id="dec-in" rows="6" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" class="mono"
+              placeholder="CipherVault:v1:…" aria-describedby="dec-check"></textarea>
+            <p class="hint" id="dec-check" aria-live="polite"></p>
+          </div>
+
+          <div class="field">
+            <label for="dec-pass">Passphrase</label>
+            <div class="pw">
+              <input id="dec-pass" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" data-lpignore="true" data-1p-ignore />
+              <button type="button" class="icon-btn" data-toggle-pass="dec-pass" aria-pressed="false" aria-label="Show passphrase">
+                <svg aria-hidden="true"><use href="#i-eye"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn btn-primary" id="dec-go"><svg aria-hidden="true"><use href="#i-unlock"/></svg><span>Decrypt</span></button>
+            <button type="button" class="btn btn-ghost" id="dec-clear"><svg aria-hidden="true"><use href="#i-trash"/></svg>Clear</button>
+          </div>
+          <p class="status" id="dec-status" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="card output" id="dec-out-card" hidden>
+          <div class="field">
+            <div class="field-head">
+              <label for="dec-out">Decrypted text</label>
+              <span class="counter" id="dec-timer"></span>
+            </div>
+            <textarea id="dec-out" rows="7" readonly spellcheck="false"></textarea>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn btn-primary" id="dec-copy"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy</button>
+            <button type="button" class="btn btn-secondary" id="dec-hide"><svg aria-hidden="true"><use href="#i-eye-off"/></svg>Hide</button>
+          </div>
+          <p class="hint" id="dec-upgrade" hidden></p>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="screen" data-screen="settings" aria-labelledby="set-title" hidden>
+        <h1 id="set-title">Settings</h1>
+        <p class="lead small">Preferences are kept on this device only. Passphrases and text are never saved.</p>
+
+        <div class="card">
+          <h2>Appearance</h2>
+          <div class="setting">
+            <label for="set-theme">Theme</label>
+            <select id="set-theme">
+              <option value="system">Match system</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Encryption strength</h2>
+          <fieldset class="radio-cards" id="set-preset">
+            <legend class="sr-only">Key-derivation strength for new messages</legend>
+            <label><input type="radio" name="preset" value="compatible" /><span><strong>Compatible</strong><small>Argon2id · 19 MiB · 2 passes. For older phones.</small></span></label>
+            <label><input type="radio" name="preset" value="standard" /><span><strong>Standard</strong> <em>recommended</em><small>Argon2id · 64 MiB · 3 passes · 4 lanes (RFC 9106).</small></span></label>
+            <label><input type="radio" name="preset" value="strong" /><span><strong>Strong</strong><small>Argon2id · 256 MiB · 4 passes · 4 lanes. Slower; needs more memory.</small></span></label>
+          </fieldset>
+          <p class="hint">Applies to new messages. Each message records its own settings, so older messages always decrypt.</p>
+          <div class="setting">
+            <label for="set-weak">Block weak passphrases</label>
+            <input type="checkbox" id="set-weak" role="switch" />
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Privacy</h2>
+          <div class="setting">
+            <label for="set-clip">Clear clipboard after copying</label>
+            <select id="set-clip">
+              <option value="0">Never</option>
+              <option value="30">After 30 seconds</option>
+              <option value="60">After 1 minute</option>
+              <option value="120">After 2 minutes</option>
+            </select>
+          </div>
+          <div class="setting">
+            <label for="set-hide">Hide decrypted text automatically</label>
+            <select id="set-hide">
+              <option value="0">Never</option>
+              <option value="60">After 1 minute</option>
+              <option value="120">After 2 minutes</option>
+              <option value="300">After 5 minutes</option>
+            </select>
+          </div>
+          <div class="setting">
+            <label for="set-clearpass">Clear passphrase after each use</label>
+            <input type="checkbox" id="set-clearpass" role="switch" />
+          </div>
+          <div class="setting">
+            <label for="set-blur">Clear everything when the app is hidden</label>
+            <input type="checkbox" id="set-blur" role="switch" />
+          </div>
+          <p class="hint">Clipboard clearing is best-effort: browsers only allow it while CipherVault is open and focused.</p>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn-ghost" id="set-reset">Reset to defaults</button>
+        </div>
+      </section>
+
+      <!-- ABOUT & SECURITY -->
+      <section class="screen prose" data-screen="about" aria-labelledby="about-title" hidden>
+        <h1 id="about-title">About &amp; Security</h1>
+        <p class="lead small">CipherVault <span id="app-version"></span> · encrypted message format v1</p>
+
+        <div class="card">
+          <h2>How it works</h2>
+          <ol>
+            <li>A random 16-byte <strong>salt</strong> and 12-byte <strong>nonce</strong> are generated with the browser's cryptographically secure generator.</li>
+            <li>Your passphrase (Unicode NFC) and the salt go through <strong>Argon2id</strong>, a memory-hard function that makes guessing slow and expensive, producing a 256-bit key.</li>
+            <li>The text is encrypted with <strong>AES-256-GCM</strong>. Its 128-bit authentication tag also covers the message header, so any change to the message is detected.</li>
+            <li>Everything needed to decrypt, except the passphrase, is packed into one portable string: <code>CipherVault:v1:…</code></li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <h2>Parameters (format v1)</h2>
+          <table class="params">
+            <tbody>
+              <tr><th scope="row">Cipher</th><td>AES-256-GCM, 96-bit nonce, 128-bit tag (Web Crypto API)</td></tr>
+              <tr><th scope="row">Key derivation</th><td>Argon2id v1.3, 32-byte output (hash-wasm)</td></tr>
+              <tr><th scope="row">Default cost</th><td>64 MiB memory, 3 passes, 4 lanes</td></tr>
+              <tr><th scope="row">Accepted cost</th><td>19 MiB – 1 GiB memory, 1–10 passes, 1–8 lanes</td></tr>
+              <tr><th scope="row">Salt / nonce</th><td>16 / 12 random bytes, new for every message</td></tr>
+              <tr><th scope="row">Authenticated data</th><td>Full header: version, algorithms, cost, salt, nonce</td></tr>
+              <tr><th scope="row">Encoding</th><td>Standard Base64, no padding (no characters messengers treat as formatting)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2>What CipherVault protects against</h2>
+          <ul>
+            <li>Anyone who sees or steals the encrypted message (a chat service, a cloud provider, a leaked repository).</li>
+            <li>Tampering or corruption: a modified message is rejected, never shown as wrong text.</li>
+            <li>Bulk guessing: every passphrase guess costs the attacker the full Argon2id work.</li>
+          </ul>
+          <h2>What it cannot protect against</h2>
+          <ul>
+            <li><strong>Weak passphrases.</strong> Security depends entirely on your passphrase. Use 5 or more random words, or 16+ random characters.</li>
+            <li><strong>A compromised device.</strong> Malware, keyloggers or screen recorders can capture what you type.</li>
+            <li><strong>Lost passphrases.</strong> There is no recovery.</li>
+            <li><strong>Message length.</strong> The size of the encrypted message reveals the approximate length of the text.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h2>Privacy</h2>
+          <ul>
+            <li>No accounts, servers, analytics, ads or telemetry. All cryptography runs on this device.</li>
+            <li>The app's Content-Security-Policy forbids the page from making any network connection (<code>connect-src 'none'</code>).</li>
+            <li>Once installed or loaded, it works with no internet connection.</li>
+            <li>Only display preferences are saved. Passphrases and text are never stored.</li>
+          </ul>
+          <h2>About memory</h2>
+          <p>
+            CipherVault overwrites key and text buffers after use, imports the AES key as non-extractable, and runs each
+            operation in a separate worker that is discarded afterwards. JavaScript, however, cannot guarantee that
+            every copy is erased from memory (text strings in particular are managed by the browser).
+            Treat any device you decrypt on as trusted.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+    <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-msg">
+      <h2 id="confirm-title">Are you sure?</h2>
+      <p id="confirm-msg"></p>
+      <div class="actions end">
+        <button type="button" class="btn btn-ghost" value="cancel" id="confirm-no">Cancel</button>
+        <button type="button" class="btn btn-danger" value="ok" id="confirm-yes">Clear</button>
+      </div>
+    </dialog>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
