@@ -153,7 +153,7 @@
               </span>
             </div>
             <textarea id="dec-in" rows="6" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" class="mono"
-              placeholder="CipherVault:v1:…" aria-describedby="dec-check"></textarea>
+              placeholder="Paste the encrypted message here…" aria-describedby="dec-check"></textarea>
             <p class="hint" id="dec-check" aria-live="polite"></p>
           </div>
 
@@ -269,7 +269,7 @@
             <li>A random 16-byte <strong>salt</strong> and 12-byte <strong>nonce</strong> are generated with the browser's cryptographically secure generator.</li>
             <li>Your passphrase (Unicode NFC) and the salt go through <strong>Argon2id</strong>, a memory-hard function that makes guessing slow and expensive, producing a 256-bit key.</li>
             <li>The text is encrypted with <strong>AES-256-GCM</strong>. Its 128-bit authentication tag also covers the message header, so any change to the message is detected.</li>
-            <li>Everything needed to decrypt, except the passphrase, is packed into one portable string: <code>CipherVault:v1:…</code></li>
+            <li>Everything needed to decrypt, except the passphrase, is packed into one portable Base64 string. Its first byte records the format version, so every current message begins with <code>AQEB</code>.</li>
           </ol>
         </div>
 

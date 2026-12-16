@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { decryptText, encryptText, encryptWithParams, inspectMessage, PRESETS } from '../src/crypto/cipher';
 import { base64Decode, base64Encode } from '../src/crypto/encoding';
 import { CipherVaultError, type ErrorCode } from '../src/crypto/errors';
-import { HEADER_BYTES, PREFIX, TAG_BYTES, parse } from '../src/crypto/format';
+import { HEADER_BYTES, LEGACY_PREFIX, TAG_BYTES, parse } from '../src/crypto/format';
 
 // Tests use the cheapest accepted preset to stay fast; the code path is identical.
 const FAST = PRESETS.compatible;
@@ -25,8 +25,7 @@ async function expectCode(p: Promise<unknown> | (() => unknown), code: ErrorCode
 
 /** Decode a message to raw bytes, mutate, re-encode. */
 function mutate(msg: string, fn: (b: Uint8Array) => Uint8Array): string {
-  const bytes = base64Decode(msg.slice(PREFIX.length))!;
-  return PREFIX + base64Encode(fn(bytes));
+  return base64Encode(fn(base64Decode(msg)!));
 }
 
 describe('primitives (known-answer tests)', () => {
@@ -56,11 +55,18 @@ describe('primitives (known-answer tests)', () => {
 describe('format v1 stability', () => {
   // Produced by v1 with salt=00..0f, nonce=a0..ab, compatible preset. Must decrypt forever.
   const GOLDEN =
-    'CipherVault:v1:AQEBAABMAAIBAAECAwQFBgcICQoLDA0OD6ChoqOkpaanqKmqqyTQ5BVorYzWF+eg+ZtRKlamXpCHSMEiarM3ZyHmzJ5jqptP88IPe+8SWtvanMqbJYnzVAbSvvep2hopt3E6iX8';
+    'AQEBAABMAAIBAAECAwQFBgcICQoLDA0OD6ChoqOkpaanqKmqqyTQ5BVorYzWF+eg+ZtRKlamXpCHSMEiarM3ZyHmzJ5jqptP88IPe+8SWtvanMqbJYnzVAbSvvep2hopt3E6iX8';
+  // The same message as written by CipherVault 1.0.0, with its text prefix.
+  const GOLDEN_LEGACY = 'CipherVault:v1:' + GOLDEN;
   const GOLDEN_TEXT = 'CipherVault golden vector v1 — مرحبا 🔐';
 
   it('decrypts the committed golden vector', async () => {
     expect(await decryptText(GOLDEN, PASS)).toBe(GOLDEN_TEXT);
+  });
+
+  it('still decrypts messages carrying the 1.0.0 "CipherVault:v1:" prefix', async () => {
+    expect(await decryptText(GOLDEN_LEGACY, PASS)).toBe(GOLDEN_TEXT);
+    expect(await decryptText('  ' + GOLDEN_LEGACY.replace(/(.{30})/g, '$1\n'), PASS)).toBe(GOLDEN_TEXT);
   });
 
   it('re-encrypting with the same salt/nonce reproduces it byte for byte', async () => {
@@ -91,7 +97,8 @@ describe('round trip', () => {
   for (const s of samples) {
     it(`preserves ${JSON.stringify(s.slice(0, 24))}${s.length > 24 ? '…' : ''}`, async () => {
       const msg = await encryptText(s, PASS, FAST);
-      expect(msg.startsWith(PREFIX)).toBe(true);
+      expect(msg.startsWith('AQEB')).toBe(true); // version 1, AES-256-GCM, Argon2id
+      expect(msg).not.toContain(':');
       expect(await decryptText(msg, PASS)).toBe(s);
     });
   }
@@ -124,7 +131,7 @@ describe('round trip', () => {
 
   it('output uses no characters that messengers treat as formatting', async () => {
     const msg = await encryptText('a'.repeat(5000), PASS, FAST);
-    expect(msg.slice(PREFIX.length)).toMatch(/^[A-Za-z0-9+/]+$/);
+    expect(msg).toMatch(/^[A-Za-z0-9+/]+$/);
   });
 });
 
@@ -183,9 +190,12 @@ describe('authentication', () => {
 });
 
 describe('strict payload validation (no key derivation is attempted)', () => {
-  it('rejects text without the CipherVault prefix', async () => {
+  it('rejects text that is not a CipherVault message', async () => {
     await expectCode(decryptText('hello world', PASS), 'INVALID_FORMAT');
+    await expectCode(decryptText('Hello, how are you?', PASS), 'INVALID_FORMAT');
     await expectCode(decryptText('ciphervault:v1:AAAA', PASS), 'INVALID_FORMAT');
+    // Valid Base64 of the right length, but not a v1 header.
+    await expectCode(decryptText(base64Encode(new Uint8Array(80).fill(7)), PASS), 'INVALID_FORMAT');
   });
 
   it('rejects unknown future versions with a clear code', async () => {
@@ -203,12 +213,14 @@ describe('strict payload validation (no key derivation is attempted)', () => {
   });
 
   it('rejects messages that are too short', async () => {
-    await expectCode(decryptText(PREFIX + base64Encode(new Uint8Array(HEADER_BYTES + TAG_BYTES - 1)), PASS), 'INVALID_FORMAT');
+    await expectCode(decryptText(base64Encode(new Uint8Array(HEADER_BYTES + TAG_BYTES - 1)), PASS), 'INVALID_FORMAT');
   });
 
-  it('rejects a header whose version byte disagrees with the prefix', async () => {
+  it('rejects an unknown version byte, and one that disagrees with a legacy prefix', async () => {
     const msg = await encryptText('v', PASS, FAST);
-    await expectCode(() => parse(mutate(msg, (b) => ((b[0] = 9), b))), 'INVALID_FORMAT');
+    const v9 = mutate(msg, (b) => ((b[0] = 9), b));
+    await expectCode(() => parse(v9), 'INVALID_FORMAT');
+    await expectCode(() => parse(LEGACY_PREFIX + v9), 'INVALID_FORMAT');
   });
 
   it('rejects unknown algorithm identifiers', async () => {
@@ -238,7 +250,7 @@ describe('strict payload validation (no key derivation is attempted)', () => {
 
   it('enforces the size limit on both sides', async () => {
     await expectCode(encryptText('x'.repeat(1024 * 1024 + 1), PASS, FAST), 'INPUT_TOO_LARGE');
-    await expectCode(() => parse(PREFIX + 'A'.repeat(4 * 1024 * 1024)), 'INPUT_TOO_LARGE');
+    await expectCode(() => parse('A'.repeat(4 * 1024 * 1024)), 'INPUT_TOO_LARGE');
   });
 });
 

@@ -6,7 +6,7 @@ the encrypted message is unreadable, and any change to it is detected.
 
 - **AES-256-GCM** authenticated encryption, key derived with **Argon2id**
 - Fresh random salt and nonce for every message, so identical inputs never match
-- Strictly validated, versioned format: `CipherVault:v1:…`
+- Strictly validated, versioned format: a single Base64 string with no prefix (the version is stored inside it)
 - **Fully offline**: no accounts, servers, analytics or telemetry; the page is forbidden
   from making network connections by its Content-Security-Policy
 - Installable on Windows, macOS, Linux, Android and iOS as a Progressive Web App

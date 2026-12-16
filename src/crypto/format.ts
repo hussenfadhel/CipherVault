@@ -4,7 +4,11 @@ import { CipherVaultError } from './errors';
 /**
  * CipherVault message format, version 1.
  *
- * Text form:   "CipherVault:v1:" + Base64(envelope)      (standard alphabet, no padding)
+ * Text form:   Base64(envelope)      (standard alphabet, no padding, no prefix)
+ *
+ * The format version is the first byte of the envelope, so every v1 message
+ * starts with the characters "AQEB". Messages written by CipherVault 1.0.0
+ * carried a "CipherVault:v1:" text prefix; it is still accepted when reading.
  *
  * Envelope (all integers big-endian):
  *   off len  field
@@ -29,8 +33,9 @@ import { CipherVaultError } from './errors';
  */
 
 export const FORMAT_VERSION = 1;
-export const PREFIX = 'CipherVault:v1:';
-const PREFIX_RE = /^CipherVault:v(\d{1,3}):/;
+/** Text prefix written by CipherVault 1.0.0. Accepted on read, never written. */
+export const LEGACY_PREFIX = 'CipherVault:v1:';
+const LEGACY_PREFIX_RE = /^CipherVault:v(\d{1,3}):/;
 
 export const AEAD_AES_256_GCM = 0x01;
 export const KDF_ARGON2ID = 0x01;
@@ -44,7 +49,7 @@ export const HEADER_BYTES = 9 + SALT_BYTES + NONCE_BYTES; // 37
 /** Largest plaintext accepted, in UTF-8 bytes. */
 export const MAX_PLAINTEXT_BYTES = 1024 * 1024;
 /** Largest encoded message accepted (after removing whitespace). */
-export const MAX_ENCODED_CHARS = PREFIX.length + Math.ceil(((HEADER_BYTES + MAX_PLAINTEXT_BYTES + TAG_BYTES) * 4) / 3);
+export const MAX_ENCODED_CHARS = LEGACY_PREFIX.length + Math.ceil(((HEADER_BYTES + MAX_PLAINTEXT_BYTES + TAG_BYTES) * 4) / 3);
 
 export interface KdfParams {
   /** Argon2 memory cost in KiB. */
@@ -113,7 +118,7 @@ export function serialize(header: Uint8Array, sealed: Uint8Array): string {
   const all = new Uint8Array(header.length + sealed.length);
   all.set(header, 0);
   all.set(sealed, header.length);
-  return PREFIX + base64Encode(all);
+  return base64Encode(all);
 }
 
 /**
@@ -132,21 +137,27 @@ export function parse(text: string): Envelope {
     throw new CipherVaultError('INPUT_TOO_LARGE', 'Encrypted message is too large.');
   }
 
-  const m = PREFIX_RE.exec(compact);
-  if (!m) {
-    throw new CipherVaultError('INVALID_FORMAT', 'This is not a CipherVault message. It should start with "CipherVault:v1:".');
-  }
-  const prefixVersion = Number(m[1]);
-  if (prefixVersion !== FORMAT_VERSION) {
-    throw new CipherVaultError(
-      'UNSUPPORTED_VERSION',
-      `This message uses format version ${prefixVersion}, which this version of CipherVault cannot read.`,
-    );
+  // Optional legacy prefix ("CipherVault:v1:") from messages made by version 1.0.0.
+  let body = compact;
+  let prefixVersion: number | null = null;
+  const m = LEGACY_PREFIX_RE.exec(compact);
+  if (m) {
+    prefixVersion = Number(m[1]);
+    if (prefixVersion !== FORMAT_VERSION) {
+      throw new CipherVaultError(
+        'UNSUPPORTED_VERSION',
+        `This message uses format version ${prefixVersion}, which this version of CipherVault cannot read.`,
+      );
+    }
+    body = compact.slice(m[0].length);
   }
 
-  const bytes = base64Decode(compact.slice(m[0].length));
+  const bytes = base64Decode(body);
   if (!bytes) {
-    throw new CipherVaultError('INVALID_FORMAT', 'The message contains invalid characters or is incomplete.');
+    throw new CipherVaultError(
+      'INVALID_FORMAT',
+      'This is not a CipherVault encrypted message: it contains invalid characters or is incomplete.',
+    );
   }
   if (bytes.length < HEADER_BYTES + TAG_BYTES) {
     throw new CipherVaultError('INVALID_FORMAT', 'The message is too short; it may have been cut off.');
@@ -156,8 +167,14 @@ export function parse(text: string): Envelope {
   }
 
   const version = bytes[0]!;
-  if (version !== prefixVersion) {
+  if (prefixVersion !== null && version !== prefixVersion) {
     throw new CipherVaultError('INVALID_FORMAT', 'The message header is inconsistent.');
+  }
+  if (version !== FORMAT_VERSION) {
+    throw new CipherVaultError(
+      'INVALID_FORMAT',
+      'This is not a CipherVault encrypted message, or it was made by a newer version of CipherVault.',
+    );
   }
   const aead = bytes[1]!;
   const kdf = bytes[2]!;

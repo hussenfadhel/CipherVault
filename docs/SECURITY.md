@@ -28,7 +28,7 @@ the committed v1 test vector.
 3. `key` ← Argon2id(`pw`, `salt`, m, t, p, length = 32).
 4. `header` ← the 37-byte header (below), which includes m, t, p, salt and nonce.
 5. `ciphertext ‖ tag` ← AES-256-GCM-Encrypt(`key`, `nonce`, plaintext UTF-8, AAD = `header`).
-6. Output `"CipherVault:v1:" + Base64(header ‖ ciphertext ‖ tag)`.
+6. Output `Base64(header ‖ ciphertext ‖ tag)`, with no text prefix.
 
 Decryption reverses this. The plaintext is returned **only** if GCM tag verification
 succeeds; Web Crypto never releases unauthenticated plaintext. A wrong passphrase and
@@ -40,8 +40,13 @@ never repeat under the same key. The random 96-bit nonce is an additional safegu
 
 ## 3. Message format v1
 
-Text form: `CipherVault:v1:` followed by standard Base64 (RFC 4648 §4 alphabet),
-without padding. Whitespace and line breaks anywhere in the message are ignored when
+Text form: standard Base64 (RFC 4648 §4 alphabet), without padding and without any
+text prefix. The format version is the first byte of the binary envelope, so every v1
+message begins with `AQEB` (bytes `01 01 01`: version 1, AES-256-GCM, Argon2id).
+
+CipherVault 1.0.0 wrote messages as `CipherVault:v1:` + Base64. That prefix is no
+longer written, but it is still accepted when reading, so those messages decrypt
+unchanged. A prefix naming any other version is rejected with `UNSUPPORTED_VERSION`. Whitespace and line breaks anywhere in the message are ignored when
 reading, because messengers and editors may wrap long lines.
 
 Binary envelope (big-endian):
@@ -72,11 +77,11 @@ matching pair could be silently reformatted and corrupted. The standard alphabet
 
 A message is rejected, without running Argon2, if any of these hold:
 
-- the prefix is missing, or names a version other than 1 (`UNSUPPORTED_VERSION`);
+- a legacy `CipherVault:vN:` prefix names a version other than 1 (`UNSUPPORTED_VERSION`);
 - the Base64 has characters outside the alphabet, padding, length ≡ 1 (mod 4), or
   non-zero trailing bits (non-canonical);
 - it is shorter than header + tag (53 bytes), or the ciphertext exceeds 1 MiB;
-- the header version byte differs from the prefix version;
+- the version byte is not 1, or differs from a legacy prefix's version;
 - an algorithm identifier is unknown;
 - KDF parameters are outside the accepted bounds:
 
@@ -103,9 +108,10 @@ reproduce the same key.
 1. **Parameters are per message.** KDF cost lives in each header, so raising the
    default preset never requires a new format version and never breaks old messages.
 2. **Readers support every published version forever.** A future v2 adds a new
-   parser branch keyed by the prefix (`CipherVault:v2:`) and the version byte; the v1
-   branch is never removed. Unknown versions fail with `UNSUPPORTED_VERSION` and a
-   message telling the user to update, never with a misleading "wrong passphrase".
+   parser branch keyed by the version byte (the first byte of the envelope); the v1
+   branch is never removed. Unknown versions fail as a format error that tells the user
+   the message may come from a newer CipherVault, never as a misleading
+   "wrong passphrase". The legacy `CipherVault:v1:` text prefix stays readable.
 3. **Writers always emit the newest version.** There is no option to write old versions.
 4. **Re-encryption is user-driven.** When a message decrypts successfully but used
    lighter settings than the user's current preset, the Decrypt screen suggests
