@@ -154,6 +154,7 @@ export function initDecrypt(): { clear: () => void; hideOutput: () => void } {
         maskAllPassphrases();
       }
       startAutoHide();
+      outCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } catch (e) {
       setStatus(status, errorMessage(e), 'error');
       pass.select();

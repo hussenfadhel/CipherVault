@@ -1,6 +1,6 @@
 {
   "name": "ciphervault",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Offline, passphrase-based text encryption (AES-256-GCM + Argon2id).",
   "license": "MIT",

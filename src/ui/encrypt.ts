@@ -49,6 +49,9 @@ export function initEncrypt(): { clear: () => void } {
   const summary = $('enc-opt-summary');
   let running = false;
 
+  // On phones the option list is taller than the screen: start folded, the summary line still shows the choice.
+  if (matchMedia('(max-width: 720px)').matches) $<HTMLDetailsElement>('enc-options').open = false;
+
   /* ---------- options: built with DOM APIs (no HTML strings) ---------- */
 
   const sizeEls = new Map<AlgorithmChoice, HTMLElement>();
