@@ -729,49 +729,6 @@ input[type='checkbox'][role='switch']:checked::after {
   transform: translateX(18px);
 }
 
-.radio-cards {
-  border: 0;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 8px;
-}
-
-.radio-cards label {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 12px 14px;
-  margin: 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  cursor: pointer;
-  font-weight: 400;
-}
-
-.radio-cards label:has(input:checked) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.radio-cards input {
-  margin-top: 4px;
-  accent-color: var(--accent);
-}
-
-.radio-cards small {
-  display: block;
-  color: var(--muted);
-}
-
-.radio-cards em {
-  font-style: normal;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--accent);
-  margin-left: 4px;
-}
-
 /* ---------- about ---------- */
 
 .prose ol,
@@ -849,97 +806,8 @@ html:not(.cv-ready) .toasts {
 
 /* ---------- encryption options ---------- */
 
-.options {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0 14px;
-  margin: 4px 0 16px;
-  background: var(--surface-2);
-}
-
-.options[open] {
-  padding-bottom: 14px;
-}
-
-.options summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 12px 0;
-  cursor: pointer;
-  list-style: none;
-}
-
-.options summary::-webkit-details-marker {
-  display: none;
-}
-
-.options-title {
-  font-weight: 600;
-}
-
-.options-title::before {
-  content: '▸';
-  display: inline-block;
-  width: 1.1em;
-  color: var(--muted);
-  transition: transform 0.15s;
-}
-
-.options[open] .options-title::before {
-  transform: rotate(90deg);
-}
-
-.options-summary {
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.options legend {
-  font-weight: 600;
-  font-size: 0.93rem;
-  margin-bottom: 8px;
-  padding: 0;
-}
-
-.legend-note,
-.setting-legend {
-  font-weight: 400;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.setting-legend {
-  margin: 8px 0;
-  padding: 0;
-  color: var(--text);
-  font-weight: 500;
-  font-size: 1rem;
-}
-
-.options .radio-cards {
-  margin-bottom: 14px;
-}
-
-.options .radio-cards label {
-  background: var(--surface);
-  padding: 10px 12px;
-}
-
-.radio-cards.sized label > span:first-of-type {
-  flex: 1;
-  min-width: 0;
-}
-
-.radio-cards .size {
-  flex: none;
-  font-size: 0.82rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  white-space: nowrap;
-  padding-top: 2px;
+.options-note {
+  margin: 0 0 16px;
 }
 
 .hint.warn {
@@ -958,7 +826,7 @@ kbd {
   min-height: 34px;
 }
 
-/* ---------- phones: bottom tab bar, one column, compact cards ----------
+/* ---------- phones: bottom tab bar, one column ----------
    Kept last so it overrides the component rules above. */
 
 @media (max-width: 720px) {
@@ -1074,32 +942,6 @@ kbd {
     bottom: calc(80px + env(safe-area-inset-bottom));
   }
 
-  /* algorithm cards: name and size on the first line, detail below */
-  .options {
-    padding-inline: 10px;
-  }
-
-  .radio-cards.sized label {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 2px 10px;
-  }
-
-  .radio-cards.sized label > span:first-of-type {
-    display: contents;
-  }
-
-  .radio-cards.sized small {
-    grid-column: 2 / -1;
-    grid-row: 2;
-    line-height: 1.4;
-  }
-
-  .radio-cards.sized .size {
-    grid-column: 3;
-    grid-row: 1;
-  }
-
   /* settings: a select gets its own full-width line, a switch stays beside its label */
   .setting:has(select) {
     flex-direction: column;
@@ -1118,8 +960,7 @@ kbd {
   a,
   button,
   label,
-  select,
-  summary {
+  select {
     touch-action: manipulation;
   }
 
@@ -1140,13 +981,8 @@ kbd {
     min-height: 48px;
   }
 
-  .btn-small,
-  .options summary {
+  .btn-small {
     min-height: 44px;
-  }
-
-  .options summary {
-    align-content: center;
   }
 
   .icon-btn {
@@ -1158,10 +994,15 @@ kbd {
   .pw input {
     padding-right: 50px;
   }
+}
 
-  .radio-cards input {
-    width: 18px;
-    height: 18px;
-    margin: 2px 0 0;
+/* smallest phones: leave room for the longest algorithm name and its size */
+@media (max-width: 340px) {
+  .card {
+    padding-inline: 10px;
+  }
+
+  select {
+    padding-inline: 8px;
   }
 }

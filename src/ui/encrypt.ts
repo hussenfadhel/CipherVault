@@ -9,7 +9,7 @@ import {
   type PresetId,
 } from '../crypto';
 import { encrypt, errorMessage } from '../crypto/client';
-import { ALGORITHM_INFO, PADDING_INFO, PRESET_INFO } from './algorithms';
+import { ALGORITHM_INFO, algorithmOptionName, PADDING_INFO, PRESET_INFO } from './algorithms';
 import {
   $,
   confirmAction,
@@ -43,48 +43,26 @@ export function initEncrypt(): { clear: () => void } {
   const outCard = $('enc-out-card');
   const out = $<HTMLTextAreaElement>('enc-out');
   const outCount = $('enc-out-count');
-  const algBox = $('enc-alg');
+  const algSel = $<HTMLSelectElement>('enc-alg');
   const presetSel = $<HTMLSelectElement>('enc-preset');
   const paddingSel = $<HTMLSelectElement>('enc-padding');
-  const summary = $('enc-opt-summary');
+  const algDetail = $('enc-alg-detail');
+  const presetDetail = $('enc-preset-detail');
   let running = false;
-
-  // On phones the option list is taller than the screen: start folded, the summary line still shows the choice.
-  if (matchMedia('(max-width: 720px)').matches) $<HTMLDetailsElement>('enc-options').open = false;
 
   /* ---------- options: built with DOM APIs (no HTML strings) ---------- */
 
-  const sizeEls = new Map<AlgorithmChoice, HTMLElement>();
-  for (const id of ['random', ...ALGORITHM_IDS] as AlgorithmChoice[]) {
-    const label = document.createElement('label');
-    const input = document.createElement('input');
-    input.type = 'radio';
-    input.name = 'enc-alg';
-    input.value = id;
-    input.autocomplete = 'off';
-    const body = document.createElement('span');
-    const name = document.createElement('strong');
-    name.textContent = ALGORITHM_INFO[id].name;
-    const detail = document.createElement('small');
-    detail.textContent = ALGORITHM_INFO[id].detail;
-    body.append(name, detail);
-    const size = document.createElement('span');
-    size.className = 'size';
-    sizeEls.set(id, size);
-    label.append(input, body, size);
-    algBox.append(label);
-  }
-  for (const id of PRESET_IDS) presetSel.add(new Option(`${PRESET_INFO[id].name} — ${PRESET_INFO[id].detail}`, id));
+  for (const id of ['random', ...ALGORITHM_IDS] as AlgorithmChoice[]) algSel.add(new Option(algorithmOptionName(id), id));
+  for (const id of PRESET_IDS) presetSel.add(new Option(PRESET_INFO[id].label, id));
   for (const id of PADDING_IDS) paddingSel.add(new Option(PADDING_INFO[id], id));
 
-  const algorithm = (): AlgorithmChoice =>
-    (algBox.querySelector<HTMLInputElement>('input:checked')?.value as AlgorithmChoice) ?? 'aes-256-gcm';
+  const algorithm = () => algSel.value as AlgorithmChoice;
   const padding = () => paddingSel.value as PaddingId;
   const preset = () => presetSel.value as PresetId;
 
   const applyDefaults = () => {
     const s = getSettings();
-    algBox.querySelectorAll<HTMLInputElement>('input').forEach((r) => (r.checked = r.value === s.algorithm));
+    algSel.value = s.algorithm;
     presetSel.value = s.preset;
     paddingSel.value = s.padding;
     updateSizes();
@@ -102,15 +80,19 @@ export function initEncrypt(): { clear: () => void } {
   function updateSizes() {
     const bytes = utf8.encode(text.value).length;
     const pad = padding();
-    for (const [id, el] of sizeEls) el.textContent = sizeText(id, bytes, pad);
+    for (const opt of Array.from(algSel.options)) {
+      const id = opt.value as AlgorithmChoice;
+      opt.textContent = `${algorithmOptionName(id)} · ${sizeText(id, bytes, pad)}`;
+    }
     for (const opt of Array.from(paddingSel.options)) {
       const p = opt.value as PaddingId;
-      opt.textContent = `${PADDING_INFO[p]} — ${sizeText(algorithm(), bytes, p)}`;
+      opt.textContent = `${PADDING_INFO[p].replace(/ (characters|\(smallest\))$/, '')} · ${sizeText(algorithm(), bytes, p)}`;
     }
-    summary.textContent = `${ALGORITHM_INFO[algorithm()].name.replace(/^Cascade:.*/, 'Cascade')} · ${PRESET_INFO[preset()].name} · ${sizeText(algorithm(), bytes, pad)}`;
+    algDetail.textContent = ALGORITHM_INFO[algorithm()].detail;
+    presetDetail.textContent = PRESET_INFO[preset()].detail;
   }
 
-  algBox.addEventListener('change', () => {
+  algSel.addEventListener('change', () => {
     updateSizes();
     if (!outCard.hidden) hideOutput();
   });

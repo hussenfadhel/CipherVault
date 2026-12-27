@@ -123,29 +123,27 @@
             </div>
           </div>
 
-          <details class="options" id="enc-options" open>
-            <summary>
-              <span class="options-title">Encryption options</span>
-              <span class="options-summary" id="enc-opt-summary"></span>
-            </summary>
-            <fieldset class="radio-cards sized" id="enc-alg">
-              <legend>Algorithm <span class="legend-note">· size of the encrypted message for your text</span></legend>
-            </fieldset>
-            <div class="grid-2">
-              <div class="field">
-                <label for="enc-preset">Key strength (Argon2id)</label>
-                <select id="enc-preset" autocomplete="off"></select>
-              </div>
-              <div class="field">
-                <label for="enc-padding">Output size (hides the text length)</label>
-                <select id="enc-padding" autocomplete="off"></select>
-              </div>
+          <div class="field">
+            <label for="enc-alg">Algorithm and encrypted size</label>
+            <select id="enc-alg" autocomplete="off" aria-describedby="enc-alg-detail"></select>
+            <p class="hint" id="enc-alg-detail"></p>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="enc-preset">Key strength</label>
+              <select id="enc-preset" autocomplete="off" aria-describedby="enc-preset-detail"></select>
+              <p class="hint" id="enc-preset-detail"></p>
             </div>
-            <p class="hint">
-              The encrypted message does not reveal which algorithm, key strength or size option was used.
-              CipherVault works them out when you decrypt.
-            </p>
-          </details>
+            <div class="field">
+              <label for="enc-padding">Output size</label>
+              <select id="enc-padding" autocomplete="off" aria-describedby="enc-padding-detail"></select>
+              <p class="hint" id="enc-padding-detail">Rounding up hides the length of your text.</p>
+            </div>
+          </div>
+          <p class="hint options-note">
+            The encrypted message does not reveal which of these options was used. CipherVault works them out when you
+            decrypt.
+          </p>
 
           <div class="actions">
             <button type="button" class="btn btn-primary" id="enc-go"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>Encrypt</span></button>
@@ -254,9 +252,11 @@
             <label for="set-padding">Output size</label>
             <select id="set-padding"></select>
           </div>
-          <fieldset class="radio-cards" id="set-preset">
-            <legend class="setting-legend">Key strength (Argon2id)</legend>
-          </fieldset>
+          <div class="setting">
+            <label for="set-preset">Key strength</label>
+            <select id="set-preset" aria-describedby="set-preset-detail"></select>
+          </div>
+          <p class="hint" id="set-preset-detail"></p>
           <p class="hint">You can change these for each message on the Encrypt screen. Older messages always decrypt.</p>
           <div class="setting">
             <label for="set-weak">Block weak passphrases</label>

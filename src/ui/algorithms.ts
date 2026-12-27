@@ -1,6 +1,7 @@
 import type { AlgorithmChoice, AlgorithmId, PaddingId, PresetId } from '../crypto';
 
-export const ALGORITHM_INFO: Readonly<Record<AlgorithmChoice, { name: string; detail: string }>> = {
+/** `short` is the name used in drop-down lists, where long names are cut off on phones. */
+export const ALGORITHM_INFO: Readonly<Record<AlgorithmChoice, { name: string; short?: string; detail: string }>> = {
   random: {
     name: 'Random',
     detail: 'A different algorithm is picked at random for each message.',
@@ -23,14 +24,15 @@ export const ALGORITHM_INFO: Readonly<Record<AlgorithmChoice, { name: string; de
   },
   cascade: {
     name: 'Cascade: AES-256-GCM + XChaCha20-Poly1305',
-    detail: 'Two ciphers with independent keys; secure if either one holds. About 21 characters larger.',
+    short: 'Cascade (2 ciphers)',
+    detail: 'AES-256-GCM + XChaCha20-Poly1305 with independent keys; secure if either one holds. About 21 characters larger.',
   },
 };
 
-export const PRESET_INFO: Readonly<Record<PresetId, { name: string; detail: string }>> = {
-  compatible: { name: 'Compatible', detail: 'Argon2id · 19 MiB · 2 passes. For older phones.' },
-  standard: { name: 'Standard', detail: 'Argon2id · 64 MiB · 3 passes · 4 lanes (RFC 9106).' },
-  strong: { name: 'Strong', detail: 'Argon2id · 256 MiB · 4 passes · 4 lanes. Slower; needs more memory.' },
+export const PRESET_INFO: Readonly<Record<PresetId, { name: string; label: string; detail: string }>> = {
+  compatible: { name: 'Compatible', label: 'Compatible — older phones', detail: 'Argon2id · 19 MiB · 2 passes.' },
+  standard: { name: 'Standard', label: 'Standard — recommended', detail: 'Argon2id · 64 MiB · 3 passes · 4 lanes (RFC 9106).' },
+  strong: { name: 'Strong', label: 'Strong — slower', detail: 'Argon2id · 256 MiB · 4 passes · 4 lanes. Slower; needs more memory.' },
 };
 
 export const PADDING_INFO: Readonly<Record<PaddingId, string>> = {
@@ -42,4 +44,8 @@ export const PADDING_INFO: Readonly<Record<PaddingId, string>> = {
 
 export function algorithmName(id: AlgorithmId): string {
   return ALGORITHM_INFO[id].name;
+}
+
+export function algorithmOptionName(id: AlgorithmChoice): string {
+  return ALGORITHM_INFO[id].short ?? ALGORITHM_INFO[id].name;
 }
